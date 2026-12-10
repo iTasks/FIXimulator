@@ -1,0 +1,8 @@
+edu\harvard\fas\zfeledy\fiximulator\core\EngineUpgradeTest$1.class
+edu\harvard\fas\zfeledy\fiximulator\core\marketdata\itch\Itch50EncoderTest.class
+edu\harvard\fas\zfeledy\fiximulator\core\marketdata\itch\SoupBinTcpServerTest.class
+edu\harvard\fas\zfeledy\fiximulator\core\EngineUpgradeTest$2.class
+edu\harvard\fas\zfeledy\fiximulator\core\marketdata\fast\FastMarketDataTest.class
+edu\harvard\fas\zfeledy\fiximulator\core\matching\MatchingEngineTest.class
+edu\harvard\fas\zfeledy\fiximulator\core\EngineUpgradeTest.class
+edu\harvard\fas\zfeledy\fiximulator\core\FIXimulatorQaRunnerTest.class
