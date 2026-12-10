@@ -273,11 +273,11 @@ The original FIX 4.2 profile remains the default. Additional profiles and feeds 
 
 | Capability | Current support |
 | --- | --- |
-| DSE FIX | FIXT 1.1 / FIX 5.0 SP1 preset: `config/FIXimulator_DSE_FIX50SP1.cfg` |
-| CSE FIX | FIXT 1.1 / FIX 5.0 SP2 preset: `config/FIXimulator_CSE_FIX50SP2.cfg`; CSE tag 1040 uses `OrderReference` in FIX messages |
+| FIX | FIXT 1.1 / FIX 5.0 SP1 preset: `config/FIXimulator_$Exchange_FIX50SP1.cfg` |
+| FIX | FIXT 1.1 / FIX 5.0 SP2 preset: `config/FIXimulator_$Exchange_FIX50SP2.cfg`; tag 1040 uses `OrderReference` in FIX messages |
 | Matching | Optional deterministic price-time matching, partial fills, cancel/replace, DAY/GTC/IOC/FOK; enable `FIXimulatorMatchingEngine=Y` |
 | Nasdaq ITCH | Initial ITCH 5.0 order-book messages over SoupBinTCP 4.0, with login, in-memory sequencing and replay |
-| CSE FAST | OpenFAST snapshots and incremental price-level updates over configurable UDP multicast, using `config/spec/CSE/FAST_TEMPLATE.xml`; FAST tag 1040 is the distinct `SecondaryTradeID` field |
+| FAST | OpenFAST snapshots and incremental price-level updates over configurable UDP multicast, using `config/spec/$Exchange/FAST_TEMPLATE.xml`; FAST tag 1040 is the distinct `SecondaryTradeID` field |
 
 ### Headless run
 
@@ -285,36 +285,36 @@ Build from the repository root, then invoke the QA runner with a profile path:
 
 ```text
 mvn -B package
-java -cp target/fiximulator-0.41.jar edu.harvard.fas.zfeledy.fiximulator.core.FIXimulatorQaRunner config/FIXimulator_CSE_FIX50SP2.cfg
+java -cp target/fiximulator-0.41.jar edu.harvard.fas.zfeledy.fiximulator.core.FIXimulatorQaRunner config/FIXimulator_$Exchange_FIX50SP2.cfg
 ```
 
-The runner starts the acceptor without Swing. Keep execution from the repository root because configuration, dictionaries, instruments, stores and logs use working-directory-relative paths.
+The runner starts the acceptor without Swing. Keep execution from the repository root because configuration, dictionaries, instruments, stores, and logs use working-directory-relative paths.
 
 ### Feed configuration
 
 Set `FIXimulatorITCHOutput=Y` to start the SoupBinTCP server and `FIXimulatorFastOutput=Y` to publish FAST multicast updates. Both require `FIXimulatorMatchingEngine=Y`. Configure the ITCH bind address/port, session ID, and QA username/password in the selected `.cfg`; the checked-in credentials are test placeholders. Set the FAST template path, multicast group, port, and depth to match the consuming client. Both outputs are disabled by default.
 
-These are initial output paths rather than full certification implementations. ITCH replay history is in memory and resets when the process restarts. FAST TCP snapshot/replay channels, full recovery sequencing and client interoperability remain unimplemented; the supplied CSE/DSE workbooks have not yet been replayed end-to-end. Exchange-specific order rules, market phases, position reporting and other message families also need certification-driven coverage.
+These are initial output paths rather than full certification implementations. ITCH replay history is in memory and resets when the process restarts. FAST TCP snapshot/replay channels, full recovery sequencing, and client interoperability remain unimplemented; the supplied Exchange workbooks have not yet been replayed end-to-end. Exchange-specific order rules, market phases, position reporting and other message families also need certification-driven coverage.
 
 ### Progress report and next steps
 
 **Implemented and locally validated**
 
 - Java 17 / QuickFIX/J acceptor build, while retaining FIX 4.2 as the default profile.
-- DSE FIX 5.0 SP1 and CSE FIX 5.0 SP2 FIXT presets, typed order handlers, and a deterministic matching engine with unit and socket-level tests.
+- FIX 5.0 SP1 and FIX 5.0 SP2 FIXT presets, typed order handlers, and a deterministic matching engine with unit and socket-level tests.
 - Initial ITCH 5.0 message encoding and SoupBinTCP login, sequenced delivery, heartbeat, reconnect and in-memory replay support.
-- Initial CSE FAST snapshot/incremental encoding through the supplied template and configurable UDP multicast output.
+- Initial FAST snapshot/incremental encoding through the supplied template and configurable UDP multicast output.
 - Headless profile loading and README/configuration guidance.
 
 The latest local acceptor validation passed with `mvn -B -q -o package`. No exchange certification workbook or external market-data client has been run, so the implemented protocol coverage is not yet certified.
 
 **Remaining work, in order**
 
-1. Replay the supplied DSE and CSE certification cases in isolated configurations; add automated cases for session recovery, rejects, DSE position reports, and the complete tested order lifecycle.
+1. Replay the supplied certification cases in isolated configurations; add automated cases for session recovery, rejects, position reports, and the complete tested order lifecycle.
 2. Verify ITCH packet fields and SoupBinTCP session behavior against an independent client, including login rejection, heartbeat timing, replay boundaries, and order replace/cancel/trade sequences.
 3. Implement FAST TCP snapshot/replay channels and recovery sequencing, then verify both TCP and multicast output against the supplied FAST client and its configured channel endpoints.
 4. Expand exchange-specific order validation, market phases, and unsupported FIX message families based on workbook results; keep unsupported requirements explicitly documented.
-5. Run the full QA scenarios against FIX 4.2, DSE, and CSE profiles and update this report only when the corresponding tests pass.
+5. Run the full QA scenarios against FIX 4.2, Exchange profiles, and update this report only when the corresponding tests pass.
 
 ### Other possible improvements
 
