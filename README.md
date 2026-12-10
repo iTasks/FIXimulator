@@ -83,28 +83,28 @@ Startup flow (`FIXimulator` → `FIXimulatorFrame`):
 
 - A **Java runtime** capable of running `dist/FIXimulator_0.41.jar` (a Swing desktop app; a display is required).
 - *(Optional)* **MySQL** if you want database logging.
-- *(Optional)* **NetBeans** or **Apache Ant** if you want to rebuild from source. The project is configured with `javac.source=1.5` in `nbproject/project.properties`, so a legacy JDK may be needed to recompile.
+- **JDK 17+** and **Maven** to rebuild the acceptor from source.
 
 ### Repository contents you need
 
 | Path | Purpose |
 | --- | --- |
-| `dist/FIXimulator_0.41.jar` | Ready-to-run application |
-| `dist/lib/` | Runtime libraries (QuickFIX/J, MINA, SLF4J, MySQL connector, …) |
+| `target/fiximulator-0.41.jar` | Rebuilt executable after `mvn -B package` |
+| `dist/` | Legacy prebuilt application and libraries |
 | `config/` | Session and instrument configuration |
-| `fiximulator.bat` | Windows launcher |
+| `fiximulator.bat` | Windows launcher for the legacy `dist/` application |
 | `reset.bat` | Clears the `data` folder (session store) |
 | `mysql/` | SQL scripts for the optional database |
 
 ### Build (optional)
 
-Using NetBeans, open the project and choose **Clean and Build**, or from the command line use the Ant build at the repository root:
+From the repository root:
 
 ```bash
-ant clean jar
+mvn -B package
 ```
 
-The output is written to `dist/`.
+The rebuilt executable is `target/fiximulator-0.41.jar`. The older Ant/NetBeans configuration and `dist/` binaries are not updated by this build.
 
 ---
 
@@ -115,19 +115,13 @@ The output is written to `dist/`.
 **Linux / macOS**
 
 ```bash
-java -jar dist/FIXimulator_0.41.jar
+java -jar target/fiximulator-0.41.jar
 ```
 
 **Windows**
 
 ```bat
-fiximulator.bat
-```
-
-Or:
-
-```bat
-java -jar dist\FIXimulator_0.41.jar
+java -jar target\fiximulator-0.41.jar
 ```
 
 When it starts you should see:
@@ -267,30 +261,72 @@ Use this only if you set `FIXimulatorLogToDB=Y`.
 | 3 | **Connect** | Log on from your FIX client (`BANZAI` → `FIXIMULATOR`, port `9878`) |
 | 4 | **Trade** | Send `NewOrderSingle`; acknowledge, fill, cancel or replace from the UI or enable auto-behaviour |
 | 5 | **Session test** | Exercise logon, heartbeats and logout; inspect logs in `logs/` |
-| 6 | **Matching-engine test** | Send bursts of orders against `instruments.xml`, verify fills and execution reports |
+| 6 | **Fill test** | Send orders and inspect manual or automatic simulated fills |
 | 7 | **Analyse** | Review message logs and canned queries to study real-world FIX flows |
 | 8 | **Extend** | Add new protocols (see below) |
 
 ---
 
-## 🛣 Possible Implementations / Roadmap
+## 🧪 Configurable QA Engine: Current Support and Gaps
 
-These are directions the project can grow in. None are implemented yet.
+The original FIX 4.2 profile remains the default. Additional profiles and feeds are experimental QA tooling, not exchange-certified implementations.
+
+| Capability | Current support |
+| --- | --- |
+| DSE FIX | FIXT 1.1 / FIX 5.0 SP1 preset: `config/FIXimulator_DSE_FIX50SP1.cfg` |
+| CSE FIX | FIXT 1.1 / FIX 5.0 SP2 preset: `config/FIXimulator_CSE_FIX50SP2.cfg`; CSE tag 1040 uses `OrderReference` in FIX messages |
+| Matching | Optional deterministic price-time matching, partial fills, cancel/replace, DAY/GTC/IOC/FOK; enable `FIXimulatorMatchingEngine=Y` |
+| Nasdaq ITCH | Initial ITCH 5.0 order-book messages over SoupBinTCP 4.0, with login, in-memory sequencing and replay |
+| CSE FAST | OpenFAST snapshots and incremental price-level updates over configurable UDP multicast, using `config/spec/CSE/FAST_TEMPLATE.xml`; FAST tag 1040 is the distinct `SecondaryTradeID` field |
+
+### Headless run
+
+Build from the repository root, then invoke the QA runner with a profile path:
+
+```text
+mvn -B package
+java -cp target/fiximulator-0.41.jar edu.harvard.fas.zfeledy.fiximulator.core.FIXimulatorQaRunner config/FIXimulator_CSE_FIX50SP2.cfg
+```
+
+The runner starts the acceptor without Swing. Keep execution from the repository root because configuration, dictionaries, instruments, stores and logs use working-directory-relative paths.
+
+### Feed configuration
+
+Set `FIXimulatorITCHOutput=Y` to start the SoupBinTCP server and `FIXimulatorFastOutput=Y` to publish FAST multicast updates. Both require `FIXimulatorMatchingEngine=Y`. Configure the ITCH bind address/port, session ID, and QA username/password in the selected `.cfg`; the checked-in credentials are test placeholders. Set the FAST template path, multicast group, port, and depth to match the consuming client. Both outputs are disabled by default.
+
+These are initial output paths rather than full certification implementations. ITCH replay history is in memory and resets when the process restarts. FAST TCP snapshot/replay channels, full recovery sequencing and client interoperability remain unimplemented; the supplied CSE/DSE workbooks have not yet been replayed end-to-end. Exchange-specific order rules, market phases, position reporting and other message families also need certification-driven coverage.
+
+### Progress report and next steps
+
+**Implemented and locally validated**
+
+- Java 17 / QuickFIX/J acceptor build, while retaining FIX 4.2 as the default profile.
+- DSE FIX 5.0 SP1 and CSE FIX 5.0 SP2 FIXT presets, typed order handlers, and a deterministic matching engine with unit and socket-level tests.
+- Initial ITCH 5.0 message encoding and SoupBinTCP login, sequenced delivery, heartbeat, reconnect and in-memory replay support.
+- Initial CSE FAST snapshot/incremental encoding through the supplied template and configurable UDP multicast output.
+- Headless profile loading and README/configuration guidance.
+
+The latest local acceptor validation passed with `mvn -B -q -o package`. No exchange certification workbook or external market-data client has been run, so the implemented protocol coverage is not yet certified.
+
+**Remaining work, in order**
+
+1. Replay the supplied DSE and CSE certification cases in isolated configurations; add automated cases for session recovery, rejects, DSE position reports, and the complete tested order lifecycle.
+2. Verify ITCH packet fields and SoupBinTCP session behavior against an independent client, including login rejection, heartbeat timing, replay boundaries, and order replace/cancel/trade sequences.
+3. Implement FAST TCP snapshot/replay channels and recovery sequencing, then verify both TCP and multicast output against the supplied FAST client and its configured channel endpoints.
+4. Expand exchange-specific order validation, market phases, and unsupported FIX message families based on workbook results; keep unsupported requirements explicitly documented.
+5. Run the full QA scenarios against FIX 4.2, DSE, and CSE profiles and update this report only when the corresponding tests pass.
+
+### Other possible improvements
 
 ### Near term: usability and testing
 
-- **Headless mode** — run the acceptor without the Swing UI, for CI pipelines and scripted tests.
 - **Scripted scenarios** — describe a sequence of client actions and expected responses in a text file and replay it against the acceptor.
-- **Session test harness** — automated checks for logon, heartbeat, sequence-number gaps and resend behaviour.
-- **Matching-engine test harness** — a simple price-time-priority book so fills are deterministic and assertable.
-- **Upgrade the FIX dialect** — support FIX 4.4 / 5.0 SP2 in addition to 4.2 by selecting `BeginString` and the matching data dictionary.
 - **Configurable instruments and prices** — generate `instruments.xml` from a CSV or market-data snapshot.
 
 ### Mid term: protocol coverage
 
 | Protocol | Typical use | Possible approach |
 | --- | --- | --- |
-| **ITCH** | Market-data feed (order-book deltas) | Add a publisher module that replays order events from the matching engine |
 | **OUCH** | Low-latency order entry / acknowledgement | Add a binary order-entry gateway alongside the FIX acceptor, sharing the same order model |
 | **SQF** | Market-data / quote-stream format | Add a quote-stream encoder fed by the same instrument and book state |
 
@@ -308,12 +344,14 @@ For each protocol the suggested order of work is: define the message model, add 
 
 ```
 FIXimulator/
-├── build.xml                 Ant build (imports nbproject/build-impl.xml)
-├── fiximulator.bat           Windows launcher
+├── pom.xml                   Maven acceptor build
+├── build.xml                 Legacy Ant build
+├── fiximulator.bat           Windows launcher for the legacy build
 ├── reset.bat                 Clears the session store
 ├── config/                   Session, preset and instrument configuration
-├── dist/                     Built jar and runtime libraries
-├── lib/                      Build-time libraries
+├── dist/                     Legacy jar and runtime libraries
+├── lib/                      Legacy libraries and bundled JDBC driver
+├── target/                   Maven build output
 ├── logs/                     Session and message logs
 ├── mysql/                    Optional DB schema scripts
 ├── nbproject/                NetBeans project metadata
